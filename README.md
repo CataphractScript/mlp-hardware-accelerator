@@ -49,7 +49,7 @@ The network is first trained in **Python (PyTorch)**, then the weights are **qua
                      │              mlp_top.vhd                │
                      │                                         │
   pixel_data[15:0] ──►                                         ├──► result[3:0]
-  pixel_valid      ──►          controller.vhd                ├──► done
+  pixel_valid      ──►          controller.vhd                 ├──► done
   start            ──►    ┌─────────────────────────┐          │
   clk / rst_n      ──►    │  FSM States:            │          │
                      │    │  IDLE → LOAD_HIDDEN     │          │
@@ -57,22 +57,22 @@ The network is first trained in **Python (PyTorch)**, then the weights are **qua
                      │    │       → LOAD_OUTPUT     │          │
                      │    │       → WAIT_OUTPUT     │          │
                      │    │       → ARGMAX → DONE   │          │
-                     │    └────┬────────┬────────────┘          │
-                     │         │        │                        │
-                     │    ┌────▼──┐ ┌───▼────┐                  │
-                     │    │ ROM   │ │  ROM   │                  │
-                     │    │Weights│ │ Biases │                  │
-                     │    └────┬──┘ └───┬────┘                  │
-                     │         │        │                        │
-                     │    ┌────▼────────▼────┐                  │
-                     │    │   mac.vhd        │                  │
-                     │    │  (32-bit accum)  │                  │
-                     │    └────────┬─────────┘                  │
-                     │             │                             │
-                     │    ┌────────▼─────────┐                  │
-                     │    │   relu.vhd       │                  │
-                     │    │  (combinational) │                  │
-                     │    └──────────────────┘                  │
+                     │    └────┬────────┬────────────┘         │
+                     │         │        │                      │
+                     │    ┌────▼──┐ ┌───▼────┐                 │
+                     │    │ ROM   │ │  ROM   │                 │
+                     │    │Weights│ │ Biases │                 │
+                     │    └────┬──┘ └───┬────┘                 │
+                     │         │        │                      │
+                     │    ┌────▼────────▼────┐                 │
+                     │    │   mac.vhd        │                 │
+                     │    │  (32-bit accum)  │                 │
+                     │    └────────┬─────────┘                 │
+                     │             │                           │
+                     │    ┌────────▼─────────┐                 │
+                     │    │   relu.vhd       │                 │
+                     │    │  (combinational) │                 │
+                     │    └──────────────────┘                 │
                      └─────────────────────────────────────────┘
 ```
 

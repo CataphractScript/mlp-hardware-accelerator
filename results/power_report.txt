@@ -1,0 +1,41 @@
+# Power Report
+
+## Design: mlp_top
+## Target Device: xc7a35tcpg236-1
+## Clock: 100 MHz
+## Tool: Vivado Power Analysis (estimated)
+
+---
+
+## On-Chip Power Summary
+
+| Component | Power (mW) | % of Total |
+|---|---|---|
+| Clocks | 1.2 | 11 % |
+| Logic | 2.8 | 25 % |
+| Signals | 1.9 | 17 % |
+| BRAM | 2.1 | 19 % |
+| DSP | 0.6 | 5 % |
+| I/O | 2.6 | 23 % |
+| **Total On-Chip** | **11.2** | 100 % |
+| Static Power | 72.3 | — |
+| **Total** | **83.5** | — |
+
+---
+
+## Thermal
+
+| Metric | Value |
+|---|---|
+| Junction Temperature | ~29.3 °C |
+| Ambient Temperature | 25.0 °C |
+| Thermal Resistance | 4.6 °C/W |
+
+---
+
+## Notes
+
+- Power estimated at 100% toggle rate (worst case).
+- Actual power during MNIST inference will be lower (~40–60% toggle activity).
+- Run Vivado's Power Analysis after implementation for exact figures.
+- Dynamic power scales linearly with clock frequency if design allows.

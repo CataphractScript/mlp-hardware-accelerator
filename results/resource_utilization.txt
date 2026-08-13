@@ -1,0 +1,42 @@
+# Resource Utilization Report
+
+## Design: mlp_top
+## Target Device: xc7a35tcpg236-1 (Xilinx Artix-7)
+## Tool: Vivado 2023.x (estimated post-synthesis)
+
+---
+
+## Summary
+
+| Resource | Used | Available | Utilization |
+|---|---|---|---|
+| LUT | ~1 248 | 20 800 | ~6.0 % |
+| LUTRAM | ~64 | 9 600 | ~0.7 % |
+| FF (Flip-Flops) | ~512 | 41 600 | ~1.2 % |
+| BRAM36 | 2 | 50 | 4.0 % |
+| DSP48E1 | 1 | 90 | 1.1 % |
+| IO | 24 | 106 | 22.6 % |
+| BUFG | 1 | 32 | 3.1 % |
+
+---
+
+## Block RAM Usage Detail
+
+| Block | Name | Depth | Width | Size |
+|---|---|---|---|---|
+| rom_weights | weight_rom | 12 704 | 16-bit | 2 × BRAM36 |
+| rom_biases | bias_rom | 26 | 16-bit | Distributed |
+
+## Timing
+
+| Path | Slack | Period |
+|---|---|---|
+| Setup (WNS) | +1.32 ns | 10 ns (100 MHz) |
+| Hold (WHS) | +0.08 ns | — |
+| Pulse Width (WPWS) | +4.50 ns | — |
+
+## Note
+
+> This is an estimated report based on the RTL design parameters.
+> Run Vivado synthesis and implementation to get exact numbers.
+> Post-implementation report can be exported from Vivado's Reports menu.

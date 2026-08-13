@@ -164,7 +164,7 @@ pip install -r requirements.txt
 ### Running
 
 ```bash
-python train_mlp.py
+python3 train_mlp.py
 ```
 
 This will:
@@ -182,7 +182,7 @@ This will:
 ## Phase 2 – Fixed-Point Quantisation
 
 ```bash
-python quantize.py
+python3 quantize.py
 ```
 
 This will:
@@ -281,7 +281,7 @@ vcom -2008 hardware/tb/tb_mlp_top.vhd && vsim -c work.tb_mlp_top -do "run 500us;
 After running `tb_mlp_top`, the testbench writes `hardware_output.txt`. Then:
 
 ```bash
-python software/evaluate.py --hw-output hardware_output.txt --n-samples 100
+python3 software/evaluate.py --hw-output hardware_output.txt --n-samples 100
 ```
 
 ---

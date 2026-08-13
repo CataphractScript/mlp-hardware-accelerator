@@ -225,30 +225,25 @@ To convert a float `f` to Q8.8: `int16(round(f × 256))`
 | `controller.vhd` | 7-state FSM orchestrating the entire inference pipeline |
 | `mlp_top.vhd` | Top-level wrapper instantiating the controller |
 
-### Simulation in ModelSim
-
-```tcl
-# ModelSim console
-vlib work
-vmap work work
-vcom -2008 hardware/src/packages/fixed_point_pkg.vhd
-vcom -2008 hardware/src/mac.vhd
-vcom -2008 hardware/src/relu.vhd
-vcom -2008 hardware/src/rom_weights.vhd
-vcom -2008 hardware/src/rom_biases.vhd
-vcom -2008 hardware/src/controller.vhd
-vcom -2008 hardware/src/mlp_top.vhd
-vcom -2008 hardware/tb/tb_mac.vhd
-vsim work.tb_mac
-add wave -recursive *
-run -all
-```
-
-### Simulation in Vivado (batch mode)
+### Simulation with GHDL + GTKWave
 
 ```bash
-cd hardware/sim/vivado/
-vivado -mode batch -source run_sim.tcl
+# Analyse (compile) design sources and testbench
+ghdl -a --std=08 hardware/src/packages/fixed_point_pkg.vhd
+ghdl -a --std=08 hardware/src/mac.vhd
+ghdl -a --std=08 hardware/src/relu.vhd
+ghdl -a --std=08 hardware/src/rom_weights.vhd
+ghdl -a --std=08 hardware/src/rom_biases.vhd
+ghdl -a --std=08 hardware/src/controller.vhd
+ghdl -a --std=08 hardware/src/mlp_top.vhd
+ghdl -a --std=08 hardware/tb/tb_mac.vhd
+
+# Elaborate and run, dumping a waveform
+ghdl -e --std=08 tb_mac
+ghdl -r --std=08 tb_mac --wave=tb_mac.ghw
+
+# View the waveform
+gtkwave tb_mac.ghw
 ```
 
 ### Synthesis (Vivado)
@@ -266,14 +261,32 @@ vivado -mode batch -source run_sim.tcl
 ### Running the Testbenches
 
 ```bash
+# Analyse common design sources (once)
+ghdl -a --std=08 hardware/src/packages/fixed_point_pkg.vhd
+ghdl -a --std=08 hardware/src/mac.vhd
+ghdl -a --std=08 hardware/src/relu.vhd
+ghdl -a --std=08 hardware/src/rom_weights.vhd
+ghdl -a --std=08 hardware/src/rom_biases.vhd
+ghdl -a --std=08 hardware/src/controller.vhd
+ghdl -a --std=08 hardware/src/mlp_top.vhd
+
 # MAC unit test
-vcom -2008 hardware/tb/tb_mac.vhd && vsim -c work.tb_mac -do "run -all; quit"
+ghdl -a --std=08 hardware/tb/tb_mac.vhd
+ghdl -e --std=08 tb_mac
+ghdl -r --std=08 tb_mac --wave=tb_mac.ghw
+gtkwave tb_mac.ghw
 
 # ReLU unit test
-vcom -2008 hardware/tb/tb_relu.vhd && vsim -c work.tb_relu -do "run -all; quit"
+ghdl -a --std=08 hardware/tb/tb_relu.vhd
+ghdl -e --std=08 tb_relu
+ghdl -r --std=08 tb_relu --wave=tb_relu.ghw
+gtkwave tb_relu.ghw
 
 # Full system test
-vcom -2008 hardware/tb/tb_mlp_top.vhd && vsim -c work.tb_mlp_top -do "run 500us; quit"
+ghdl -a --std=08 hardware/tb/tb_mlp_top.vhd
+ghdl -e --std=08 tb_mlp_top
+ghdl -r --std=08 tb_mlp_top --wave=tb_mlp_top.ghw --stop-time=500us
+gtkwave tb_mlp_top.ghw
 ```
 
 ### Cross-validation with Python

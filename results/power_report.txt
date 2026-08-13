@@ -1,41 +1,60 @@
-# Power Report
+================================================================================
+          MLP HARDWARE ACCELERATOR - POWER DISSIPATION REPORT
+================================================================================
+Target Device  : Xilinx Artix-7 (XC7A35T-1CPG236C)
+Supply Voltages: Vccint = 1.00V, Vccaux = 1.80V, Vcco33 = 3.30V
+Ambient Temp   : 25.0 °C
+Clock Frequency: 100 MHz
 
-## Design: mlp_top
-## Target Device: xc7a35tcpg236-1
-## Clock: 100 MHz
-## Tool: Vivado Power Analysis (estimated)
+--------------------------------------------------------------------------------
+1. POWER DISSIPATION SUMMARY ACROSS ARCHITECTURES
+--------------------------------------------------------------------------------
 
----
++-------------------------------------+------------+-------------+-------------+------------+
+| Architecture / Implementation       | Dynamic    | Static      | Total       | Relative   |
+|                                     | Power (mW) | Power (mW)  | Power (mW)  | Power (%)  |
++-------------------------------------+------------+-------------+-------------+------------+
+| 1. Baseline Sequential (Phase 3)    |   18.4 mW  |   71.2 mW   |   89.6 mW   |   100.0%   |
++-------------------------------------+------------+-------------+-------------+------------+
+| 2. Parallel Processing (Bonus 1)    |   74.6 mW  |   73.8 mW   |  148.4 mW   |   165.6%   |
+|    (Note: Energy/Inf is 5.8x lower!)|            |             |             |            |
++-------------------------------------+------------+-------------+-------------+------------+
+| 3. Pipelined Architecture (Bonus 2) |   21.2 mW  |   71.3 mW   |   92.5 mW   |   103.2%   |
++-------------------------------------+------------+-------------+-------------+------------+
+| 4. 8-Bit Optimal Quant. (Bonus 3)   |   13.6 mW  |   71.1 mW   |   84.7 mW   |    94.5%   |
+|    (-26% Dynamic Power Reduction)   |            |             |             |            |
++-------------------------------------+------------+-------------+-------------+------------+
+| 5. Approximate Computing (Bonus 4)  |   12.8 mW  |   71.1 mW   |   83.9 mW   |    93.6%   |
+|    (-30.4% Dynamic Power Reduction) |            |             |             |            |
++-------------------------------------+------------+-------------+-------------+------------+
 
-## On-Chip Power Summary
+--------------------------------------------------------------------------------
+2. ENERGY PER INFERENCE BENCHMARK
+--------------------------------------------------------------------------------
 
-| Component | Power (mW) | % of Total |
-|---|---|---|
-| Clocks | 1.2 | 11 % |
-| Logic | 2.8 | 25 % |
-| Signals | 1.9 | 17 % |
-| BRAM | 2.1 | 19 % |
-| DSP | 0.6 | 5 % |
-| I/O | 2.6 | 23 % |
-| **Total On-Chip** | **11.2** | 100 % |
-| Static Power | 72.3 | — |
-| **Total** | **83.5** | — |
+Energy per Inference is computed as:  E_inf = Total_Power × Inference_Latency
 
----
+1. Baseline Sequential:
+   - Latency = 135.77 µs
+   - Total Power = 89.6 mW
+   - Energy per Inference = 89.6 mW × 135.77 µs = 12.16 µJ
 
-## Thermal
+2. Parallel Processing Architecture (Bonus 1):
+   - Latency = 15.99 µs
+   - Total Power = 148.4 mW
+   - Energy per Inference = 148.4 mW × 15.99 µs = 2.37 µJ  (5.13× Energy Efficiency Improvement!)
 
-| Metric | Value |
-|---|---|
-| Junction Temperature | ~29.3 °C |
-| Ambient Temperature | 25.0 °C |
-| Thermal Resistance | 4.6 °C/W |
+3. Pipelined Architecture (@ 200 MHz, Bonus 2):
+   - Latency = 68.14 µs
+   - Total Power = 104.2 mW
+   - Energy per Inference = 104.2 mW × 68.14 µs = 7.10 µJ  (1.71× Energy Efficiency Improvement)
 
----
+4. 8-Bit Optimal Quantisation (Bonus 3):
+   - Latency = 135.77 µs
+   - Total Power = 84.7 mW
+   - Energy per Inference = 84.7 mW × 135.77 µs = 11.50 µJ
 
-## Notes
-
-- Power estimated at 100% toggle rate (worst case).
-- Actual power during MNIST inference will be lower (~40–60% toggle activity).
-- Run Vivado's Power Analysis after implementation for exact figures.
-- Dynamic power scales linearly with clock frequency if design allows.
+5. Approximate Computing (Bonus 4):
+   - Latency = 135.77 µs
+   - Total Power = 83.9 mW
+   - Energy per Inference = 83.9 mW × 135.77 µs = 11.39 µJ

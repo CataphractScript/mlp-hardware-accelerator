@@ -1,0 +1,319 @@
+-- =============================================================================
+-- File        : controller_opt8.vhd
+-- Project     : MLP Hardware Accelerator - 8-Bit Optimal Quantisation (Bonus 3)
+-- Description : Inference controller using 8-bit compact weight ROM and mac_opt8.
+--
+-- Author      : MLP Accelerator Project
+-- Standard    : VHDL-2008
+-- =============================================================================
+
+library IEEE;
+use IEEE.std_logic_1164.all;
+use IEEE.numeric_std.all;
+use work.fixed_point_opt_pkg.all;
+
+entity controller_opt8 is
+    port (
+        clk                : in  std_logic;
+        rst_n              : in  std_logic;
+        start_inference    : in  std_logic;
+        pixel_stream_in    : in  fixed16_t;
+        pixel_stream_valid : in  std_logic;
+        inference_done     : out std_logic := '0';
+        predicted_class    : out unsigned(3 downto 0) := (others => '0')
+    );
+end entity controller_opt8;
+
+architecture rtl of controller_opt8 is
+
+    component mac_opt8 is
+        port (
+            clk        : in  std_logic;
+            rst_n      : in  std_logic;
+            en         : in  std_logic;
+            data_in    : in  fixed16_t;
+            weight_in  : in  fixed8_t;
+            bias_in    : in  fixed16_t;
+            valid_in   : in  std_logic;
+            start      : in  std_logic;
+            done       : out std_logic;
+            result_out : out fixed32_t;
+            valid_out  : out std_logic
+        );
+    end component mac_opt8;
+
+    component rom_weights_opt8 is
+        port (
+            clk      : in  std_logic;
+            addr_in  : in  unsigned(13 downto 0);
+            data_out : out fixed8_t
+        );
+    end component rom_weights_opt8;
+
+    component rom_biases_opt8 is
+        port (
+            clk      : in  std_logic;
+            addr_in  : in  unsigned(4 downto 0);
+            data_out : out fixed16_t
+        );
+    end component rom_biases_opt8;
+
+    type fsm_state_t is (
+        IDLE,
+        BUFFER_INPUT,
+        LOAD_HIDDEN,
+        WAIT_HIDDEN,
+        SAVE_HIDDEN,
+        LOAD_OUTPUT,
+        WAIT_OUTPUT,
+        SAVE_OUTPUT,
+        ARGMAX,
+        DONE_STATE
+    );
+    signal state : fsm_state_t := IDLE;
+
+    type input_array_t is array (0 to INPUT_SIZE - 1) of fixed16_t;
+    signal input_buffer : input_array_t := (others => (others => '0'));
+
+    type hidden_array_t is array (0 to HIDDEN_SIZE - 1) of fixed16_t;
+    signal hidden_results : hidden_array_t := (others => (others => '0'));
+
+    type output_array_t is array (0 to OUTPUT_SIZE - 1) of fixed16_t;
+    signal output_results : output_array_t := (others => (others => '0'));
+
+    signal current_neuron : unsigned(3 downto 0) := (others => '0');
+    signal pixel_counter  : unsigned(9 downto 0) := (others => '0');
+
+    signal max_idx        : unsigned(3 downto 0) := (others => '0');
+    signal max_val        : fixed16_t            := (others => '0');
+    signal argmax_counter : unsigned(3 downto 0) := (others => '0');
+
+    signal mac_en      : std_logic := '0';
+    signal mac_start   : std_logic := '0';
+    signal mac_valid   : std_logic := '0';
+    signal mac_done    : std_logic;
+    signal mac_vout    : std_logic;
+    signal mac_data    : fixed16_t := (others => '0');
+    signal mac_result  : fixed32_t := (others => '0');
+
+    signal weight_addr : unsigned(13 downto 0) := (others => '0');
+    signal bias_addr   : unsigned(4 downto 0)  := (others => '0');
+    signal weight_data : fixed8_t              := (others => '0');
+    signal bias_data   : fixed16_t             := (others => '0');
+
+begin
+
+    u_mac_opt8 : mac_opt8
+        port map (
+            clk        => clk,
+            rst_n      => rst_n,
+            en         => mac_en,
+            data_in    => mac_data,
+            weight_in  => weight_data,
+            bias_in    => bias_data,
+            valid_in   => mac_valid,
+            start      => mac_start,
+            done       => mac_done,
+            result_out => mac_result,
+            valid_out  => mac_vout
+        );
+
+    u_rom_w : rom_weights_opt8
+        port map (
+            clk      => clk,
+            addr_in  => weight_addr,
+            data_out => weight_data
+        );
+
+    u_rom_b : rom_biases_opt8
+        port map (
+            clk      => clk,
+            addr_in  => bias_addr,
+            data_out => bias_data
+        );
+
+    fsm_proc : process(clk, rst_n)
+        variable n : integer;
+        variable p : integer;
+    begin
+        if rst_n = '0' then
+            state           <= IDLE;
+            current_neuron  <= (others => '0');
+            pixel_counter   <= (others => '0');
+            mac_en          <= '0';
+            mac_start       <= '0';
+            mac_valid       <= '0';
+            mac_data        <= (others => '0');
+            weight_addr     <= (others => '0');
+            bias_addr       <= (others => '0');
+            inference_done  <= '0';
+            predicted_class <= (others => '0');
+            max_idx         <= (others => '0');
+            max_val         <= (others => '0');
+            argmax_counter  <= (others => '0');
+            hidden_results  <= (others => (others => '0'));
+            output_results  <= (others => (others => '0'));
+
+        elsif rising_edge(clk) then
+            mac_start      <= '0';
+            inference_done <= '0';
+
+            case state is
+
+                when IDLE =>
+                    mac_en         <= '0';
+                    mac_valid      <= '0';
+                    current_neuron <= (others => '0');
+                    pixel_counter  <= (others => '0');
+
+                    if start_inference = '1' or pixel_stream_valid = '1' then
+                        if pixel_stream_valid = '1' then
+                            input_buffer(0) <= pixel_stream_in;
+                            pixel_counter   <= to_unsigned(1, 10);
+                        end if;
+                        state <= BUFFER_INPUT;
+                    end if;
+
+                when BUFFER_INPUT =>
+                    if pixel_stream_valid = '1' then
+                        p := to_integer(pixel_counter);
+                        input_buffer(p) <= pixel_stream_in;
+
+                        if pixel_counter = to_unsigned(INPUT_SIZE - 2, 10) then
+                            weight_addr   <= to_unsigned(0, 14);
+                            bias_addr     <= to_unsigned(0, 5);
+                            pixel_counter <= pixel_counter + 1;
+                        elsif pixel_counter = to_unsigned(INPUT_SIZE - 1, 10) then
+                            pixel_counter  <= (others => '0');
+                            current_neuron <= (others => '0');
+                            mac_start      <= '1';
+                            mac_en         <= '1';
+                            mac_valid      <= '1';
+                            mac_data       <= input_buffer(0);
+                            weight_addr    <= to_unsigned(1, 14);
+                            state          <= LOAD_HIDDEN;
+                        else
+                            weight_addr   <= to_unsigned(0, 14);
+                            bias_addr     <= to_unsigned(0, 5);
+                            pixel_counter <= pixel_counter + 1;
+                        end if;
+                    end if;
+
+                when LOAD_HIDDEN =>
+                    n := to_integer(current_neuron);
+                    p := to_integer(pixel_counter);
+
+                    if p < INPUT_SIZE - 1 then
+                        mac_data      <= input_buffer(p + 1);
+                        weight_addr   <= to_unsigned(n * 784 + p + 2, 14);
+                        pixel_counter <= pixel_counter + 1;
+                        mac_valid     <= '1';
+                        mac_en        <= '1';
+                    else
+                        mac_en        <= '0';
+                        mac_valid     <= '0';
+                        pixel_counter <= (others => '0');
+                        weight_addr   <= to_unsigned((n + 1) * 784, 14);
+                        state         <= WAIT_HIDDEN;
+                    end if;
+
+                when WAIT_HIDDEN =>
+                    mac_en    <= '0';
+                    mac_valid <= '0';
+                    if mac_done = '1' then
+                        state <= SAVE_HIDDEN;
+                    end if;
+
+                when SAVE_HIDDEN =>
+                    n := to_integer(current_neuron);
+                    hidden_results(n) <= fp_relu(mac_result);
+
+                    if n = HIDDEN_SIZE - 1 then
+                        current_neuron <= (others => '0');
+                        pixel_counter  <= (others => '0');
+                        mac_start      <= '1';
+                        mac_en         <= '1';
+                        mac_valid      <= '1';
+                        mac_data       <= hidden_results(0);
+                        bias_addr      <= to_unsigned(16, 5);
+                        weight_addr    <= to_unsigned(16 * 784 + 1, 14);
+                        state          <= LOAD_OUTPUT;
+                    else
+                        current_neuron <= current_neuron + 1;
+                        pixel_counter  <= (others => '0');
+                        mac_start      <= '1';
+                        mac_en         <= '1';
+                        mac_valid      <= '1';
+                        mac_data       <= input_buffer(0);
+                        bias_addr      <= to_unsigned(n + 1, 5);
+                        weight_addr    <= to_unsigned((n + 1) * 784 + 1, 14);
+                        state          <= LOAD_HIDDEN;
+                    end if;
+
+                when LOAD_OUTPUT =>
+                    n := to_integer(current_neuron);
+                    p := to_integer(pixel_counter);
+
+                    if p < HIDDEN_SIZE - 1 then
+                        mac_data      <= hidden_results(p + 1);
+                        weight_addr   <= to_unsigned(16 * 784 + n * 16 + p + 2, 14);
+                        pixel_counter <= pixel_counter + 1;
+                        mac_valid     <= '1';
+                        mac_en        <= '1';
+                    else
+                        mac_en        <= '0';
+                        mac_valid     <= '0';
+                        pixel_counter <= (others => '0');
+                        weight_addr   <= to_unsigned(16 * 784 + (n + 1) * 16, 14);
+                        state         <= WAIT_OUTPUT;
+                    end if;
+
+                when WAIT_OUTPUT =>
+                    mac_en    <= '0';
+                    mac_valid <= '0';
+                    if mac_done = '1' then
+                        state <= SAVE_OUTPUT;
+                    end if;
+
+                when SAVE_OUTPUT =>
+                    n := to_integer(current_neuron);
+                    output_results(n) <= fp_saturate16(mac_result);
+
+                    if n = OUTPUT_SIZE - 1 then
+                        max_val        <= output_results(0);
+                        max_idx        <= (others => '0');
+                        argmax_counter <= to_unsigned(1, 4);
+                        state          <= ARGMAX;
+                    else
+                        current_neuron <= current_neuron + 1;
+                        pixel_counter  <= (others => '0');
+                        mac_start      <= '1';
+                        mac_en         <= '1';
+                        mac_valid      <= '1';
+                        mac_data       <= hidden_results(0);
+                        bias_addr      <= to_unsigned(16 + n + 1, 5);
+                        weight_addr    <= to_unsigned(16 * 784 + (n + 1) * 16 + 1, 14);
+                        state          <= LOAD_OUTPUT;
+                    end if;
+
+                when ARGMAX =>
+                    if argmax_counter < OUTPUT_SIZE then
+                        if output_results(to_integer(argmax_counter)) > max_val then
+                            max_val <= output_results(to_integer(argmax_counter));
+                            max_idx <= argmax_counter;
+                        end if;
+                        argmax_counter <= argmax_counter + 1;
+                    else
+                        predicted_class <= max_idx;
+                        state           <= DONE_STATE;
+                    end if;
+
+                when DONE_STATE =>
+                    inference_done <= '1';
+                    state          <= IDLE;
+
+            end case;
+        end if;
+    end process fsm_proc;
+
+end architecture rtl;

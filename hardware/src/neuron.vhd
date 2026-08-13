@@ -199,16 +199,8 @@ begin
                     -- Hidden layer: ReLU output (already clipped to 16 bits)
                     result_out <= relu_out;
                 else
-                    -- Output layer: raw accumulator lower 16 bits (Q8.8)
-                    -- Clip to signed 16 bits; the accumulator in Q8.8 for logit
-                    -- values will not exceed [-128, 127] range for typical nets.
-                    if mac_result > to_signed(INT16_MAX, 32) then
-                        result_out <= to_signed(INT16_MAX, 16);
-                    elsif mac_result < to_signed(INT16_MIN, 32) then
-                        result_out <= to_signed(INT16_MIN, 16);
-                    else
-                        result_out <= mac_result(15 downto 0);
-                    end if;
+                    -- Output layer: saturated raw accumulator
+                    result_out <= fp_saturate16(mac_result);
                 end if;
             end if;
         end if;

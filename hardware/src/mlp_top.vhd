@@ -52,8 +52,8 @@ entity mlp_top is
         start       : in  std_logic;                   -- Begin inference
         pixel_data  : in  std_logic_vector(15 downto 0); -- Q8.8 pixel input
         pixel_valid : in  std_logic;                   -- Pixel handshake
-        done        : out std_logic;                   -- Inference complete
-        result      : out std_logic_vector(3 downto 0) -- Predicted class 0-9
+        done        : out std_logic := '0';                   -- Inference complete
+        result      : out std_logic_vector(3 downto 0) := (others => '0') -- Predicted class 0-9
     );
 end entity mlp_top;
 
